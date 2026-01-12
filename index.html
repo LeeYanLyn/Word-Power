@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Power Made Easy - 极简学习站</title>
+    <style>
+        :root {
+            --bg: #F8F9FA;
+            --card-bg: #FFFFFF;
+            --primary: #8E9AAF;
+            --secondary: #CBC0D3;
+            --text: #4A4E69;
+            --sub-text: #95A5A6;
+            --success: #95D5B2;
+            --error: #E5989B;
+            --shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        [data-theme="dark"] {
+            --bg: #22223B;
+            --card-bg: #4A4E69;
+            --primary: #9A8C98;
+            --secondary: #C9ADA7;
+            --text: #F2E9E4;
+            --sub-text: #D6CCC2;
+            --shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            transition: 0.3s;
+        }
+
+        .container { max-width: 800px; margin: 0 auto; }
+
+        .header-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .streak-info { background: var(--secondary); color: white; padding: 6px 15px; border-radius: 20px; font-size: 0.9rem; font-weight: bold; }
+        .theme-toggle { cursor: pointer; font-size: 1.3rem; }
+
+        nav { display: flex; background: var(--card-bg); padding: 5px; border-radius: 15px; box-shadow: var(--shadow); margin-bottom: 25px; }
+        .nav-btn { flex: 1; padding: 12px; border: none; background: none; color: var(--sub-text); cursor: pointer; font-weight: 600; border-radius: 10px; }
+        .nav-btn.active { background: var(--primary); color: white; }
+
+        .section { display: none; }
+        .section.active { display: block; animation: fadeIn 0.4s ease; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+        /* IDEAS 卡片 */
+        .word-card { background: var(--card-bg); border-radius: 20px; padding: 25px; margin-bottom: 20px; box-shadow: var(--shadow); border-left: 8px solid var(--primary); }
+        .word-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .word-title { font-size: 1.8rem; margin: 0; color: var(--primary); }
+        .tts-btn { background: var(--bg); border: none; border-radius: 50%; width: 40px; height: 40px; cursor: pointer; display: flex; align-items: center; justify-content: center; box-shadow: 2px 2px 5px rgba(0,0,0,0.1); font-size: 1rem; color: var(--text); }
+
+        /* Flashcards */
+        .fc-wrapper { height: 280px; perspective: 1000px; margin-bottom: 20px; cursor: pointer; }
+        .fc-inner { position: relative; width: 100%; height: 100%; transition: transform 0.6s; transform-style: preserve-3d; }
+        .fc-inner.flipped { transform: rotateY(180deg); }
+        .fc-face { position: absolute; width: 100%; height: 100%; backface-visibility: hidden; display: flex; align-items: center; justify-content: center; padding: 30px; border-radius: 20px; text-align: center; box-shadow: var(--shadow); font-size: 2rem; font-weight: bold; box-sizing: border-box; }
+        .fc-front { background: var(--card-bg); }
+        .fc-back { background: var(--primary); color: white; transform: rotateY(180deg); font-size: 1.6rem; }
+
+        /* Quiz */
+        .quiz-card { background: var(--card-bg); padding: 30px; border-radius: 20px; box-shadow: var(--shadow); }
+        .option { background: var(--bg); padding: 15px; margin-bottom: 10px; border-radius: 12px; cursor: pointer; border: 2px solid transparent; font-weight: 500; }
+        .option.correct { background: var(--success); color: white; }
+        .option.wrong { background: var(--error); color: white; }
+
+        .btn { background: var(--text); color: white; border: none; padding: 10px 20px; border-radius: 10px; cursor: pointer; font-weight: bold; }
+        .btn:disabled { opacity: 0.3; }
+
+        .review-item { background: var(--card-bg); padding: 12px 20px; border-radius: 12px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body data-theme="light">
+
+<div class="container">
+    <div class="header-bar">
+        <div id="streak-tag" class="streak-info">🔥 连续打卡: 1 天</div>
+        <div class="theme-toggle" onclick="toggleTheme()">🌓</div>
+    </div>
+
+    <nav>
+        <button class="nav-btn active" onclick="switchTab('ideas')">IDEAS</button>
+        <button class="nav-btn" onclick="switchTab('flashcards')">CARDS</button>
+        <button class="nav-btn" onclick="switchTab('quiz')">QUIZ</button>
+        <button class="nav-btn" onclick="switchTab('review')">错题本</button>
+    </nav>
+
+    <div id="ideas" class="section active"></div>
+
+    <div id="flashcards" class="section">
+        <div class="fc-wrapper" onclick="document.getElementById('fc-inner').classList.toggle('flipped')">
+            <div class="fc-inner" id="fc-inner">
+                <div class="fc-face fc-front" id="fc-front-text">Word</div>
+                <div class="fc-face fc-back" id="fc-back-text">释义</div>
+            </div>
+        </div>
+        <div style="display:flex; justify-content: space-between; align-items:center">
+            <button class="btn" onclick="changeFC(-1)">上一个</button>
+            <span id="fc-counter">1 / 10</span>
+            <button class="btn" onclick="changeFC(1)">下一个</button>
+        </div>
+    </div>
+
+    <div id="quiz" class="section">
+        <div class="quiz-card">
+            <p id="q-progress" style="color:var(--sub-text); font-size:0.9rem"></p>
+            <h3 id="q-text" style="margin-bottom:20px"></h3>
+            <div id="q-options"></div>
+            <button id="q-next-btn" class="btn" style="width:100%; margin-top:15px" onclick="handleNextQuiz()" disabled>下一题</button>
+        </div>
+    </div>
+
+    <div id="review" class="section">
+        <div class="quiz-card">
+            <h2>错题复习</h2>
+            <div id="wrong-list"></div>
+            <button class="btn" style="background:var(--error); margin-top:20px" onclick="clearMistakes()">清空错题</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const words = [
+        { w: "Egoist", def: "利己主义者", e: "Your attitude to life is simple, direct, and aboveboard—every decision you make is based on the answer to one question: 'What's in it for me?'", c: "你的人生态度简单、直接、坦率——你做的每一个决定都基于一个问题的答案：“这对我有什么好处？”" },
+        { w: "Egotist", def: "自大者", e: "You are boastful to the point of being obnoxious—you have only one string to your conversational violin, namely, yourself.", c: "你吹嘘到了令人讨厌的地步——你的谈话小提琴只有一根弦，那就是你自己。" },
+        { w: "Altruist", def: "利他主义者", e: "You have discovered the secret of true happiness—concerning yourself with the welfare of others.", c: "你已经发现了真幸福的秘密——关心他人的福祉。" },
+        { w: "Introvert", def: "内向者", e: "Like a Zen Buddhist, you examine your every thought, feeling, and action.", c: "就像禅宗佛教徒一样，你审视自己的每一个想法、感觉和行动。" },
+        { w: "Extrovert", def: "外向者", e: "You can always become interested in other people's problems. You're the life of the party.", c: "你总是能对他人的问题产生兴趣。你是聚会的灵魂。" },
+        { w: "Ambivert", def: "性格两向者", e: "You have both introverted and extroverted tendencies—at different times and on different occasions.", c: "你同时具有内向和外向的倾向——在不同的时间、不同的场合。" },
+        { w: "Misanthrope", def: "厌世者", e: "Cynical, embittered, suspicious, you hate everyone. The whole of humanity is no good.", c: "愤世嫉俗、痛苦不堪、疑神疑鬼，你憎恨每一个人。全人类都没救了。" },
+        { w: "Misogynist", def: "厌女主义者", e: "Sometime in your dim past, you were crossed, scorned, or deeply wounded by a woman. You hate all women.", c: "在你模糊的过去，你曾被某个女人辜负、鄙视或深受伤害。你憎恨所有女性。" },
+        { w: "Misogamist", def: "厌恶结婚者", e: "You will not make the ultimate legal commitment. The ties that bind are too binding for you.", c: "你不会做出最终的法律承诺。约束他人的纽带对你来说束缚性太强了。" },
+        { w: "Ascetic", def: "苦行者", e: "Self-denial, austerity, lonely contemplation—these are the characteristics of the good life.", c: "自我克制、简朴、孤独的冥想——这些是你声称的好生活的特征。" }
+    ];
+
+    const quizData = [
+        { q: "Is an egoist selfish?", a: "Yes", w: "Egoist" },
+        { q: "Is an altruist dedicated to others?", a: "Yes", w: "Altruist" },
+        { q: "Does a misanthrope like people?", a: "No", w: "Misanthrope" },
+        { q: "Who hates all women?", a: "Misogynist", w: "Misogynist" },
+        { q: "Who avoids earthly pleasures?", a: "Ascetic", w: "Ascetic" },
+        { q: "Does an egotist talk about themselves?", a: "Yes", w: "Egotist" },
+        { q: "Who hates marriage?", a: "Misogamist", w: "Misogamist" },
+        { q: "An introvert turns thoughts _____.", a: "Inward", w: "Introvert" },
+        { q: "An extrovert is the life of the _____.", a: "Party", w: "Extrovert" },
+        { q: "Who has a 'me first' motto?", a: "Egoist", w: "Egoist" }
+    ];
+
+    let state = {
+        streak: 1,
+        lastDate: null,
+        mistakes: [],
+        fcIdx: 0,
+        qIdx: 0
+    };
+
+    // 初始化加载
+    window.onload = () => {
+        const saved = localStorage.getItem('wpme_pro_v2');
+        if (saved) state = JSON.parse(saved);
+
+        checkStreak();
+        renderIdeas();
+        updateFC();
+        renderCurrentQuestion(); // 立即渲染第一题
+        renderMistakes();
+    };
+
+    function checkStreak() {
+        const today = new Date().toDateString();
+        if (state.lastDate !== today) {
+            const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+            state.streak = (state.lastDate === yesterday.toDateString()) ? state.streak + 1 : 1;
+            state.lastDate = today;
+            save();
+        }
+        document.getElementById('streak-tag').innerText = `🔥 连续打卡: ${state.streak} 天`;
+    }
+
+    function save() { localStorage.setItem('wpme_pro_v2', JSON.stringify(state)); }
+
+    function switchTab(id) {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        event.target.classList.add('active');
+    }
+
+    function toggleTheme() {
+        const b = document.body;
+        b.setAttribute('data-theme', b.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
+    }
+
+    function renderIdeas() {
+        const container = document.getElementById('ideas');
+        words.forEach(item => {
+            container.innerHTML += `
+                <div class="word-card">
+                    <div class="word-header">
+                        <h2 class="word-title">${item.w}</h2>
+                        <button class="tts-btn" onclick="speak('${item.w}')">🔊</button>
+                    </div>
+                    <div class="eng-box">${item.e}</div>
+                    <div class="chn-box">${item.c}</div>
+                </div>`;
+        });
+    }
+
+    function speak(txt) {
+        const u = new SpeechSynthesisUtterance(txt); u.lang = 'en-US'; window.speechSynthesis.speak(u);
+    }
+
+    // Flashcards: 使用 item.def (单词翻译)
+    function updateFC() {
+        document.getElementById('fc-front-text').innerText = words[state.fcIdx].w;
+        document.getElementById('fc-back-text').innerText = words[state.fcIdx].def;
+        document.getElementById('fc-counter').innerText = `${state.fcIdx + 1} / ${words.length}`;
+        document.getElementById('fc-inner').classList.remove('flipped');
+    }
+
+    function changeFC(step) {
+        state.fcIdx = (state.fcIdx + step + words.length) % words.length;
+        updateFC();
+    }
+
+    // Quiz: 修复逻辑
+    function renderCurrentQuestion() {
+        if (state.qIdx >= quizData.length) {
+            document.getElementById('quiz').innerHTML = `<div class="quiz-card" style="text-align:center"><h2>🎉 全部完成</h2><button class="btn" onclick="state.qIdx=0;save();location.reload()">再测一遍</button></div>`;
+            return;
+        }
+
+        const q = quizData[state.qIdx];
+        document.getElementById('q-progress').innerText = `第 ${state.qIdx + 1} 题 / 共 ${quizData.length} 题`;
+        document.getElementById('q-text').innerText = q.q;
+        
+        const optContainer = document.getElementById('q-options');
+        optContainer.innerHTML = '';
+        
+        let opts = (q.a === 'Yes' || q.a === 'No') ? ['Yes', 'No'] : [q.a, 'Inward', 'Outward', 'Party'].filter((v,i,a)=>a.indexOf(v)===i);
+        opts.sort(() => Math.random() - 0.5).forEach(o => {
+            const d = document.createElement('div');
+            d.className = 'option';
+            d.innerText = o;
+            d.onclick = function() {
+                if (document.getElementById('q-next-btn').disabled === false) return;
+                if (o === q.a) d.classList.add('correct');
+                else { d.classList.add('wrong'); addMistake(q.w); }
+                document.getElementById('q-next-btn').disabled = false;
+            };
+            optContainer.appendChild(d);
+        });
+        document.getElementById('q-next-btn').disabled = true;
+    }
+
+    function handleNextQuiz() {
+        state.qIdx++;
+        save();
+        renderCurrentQuestion();
+    }
+
+    // 错题本
+    function addMistake(w) {
+        if (!state.mistakes.includes(w)) { state.mistakes.push(w); save(); renderMistakes(); }
+    }
+
+    function renderMistakes() {
+        const c = document.getElementById('wrong-list');
+        c.innerHTML = state.mistakes.length ? '' : '<p>暂无错题</p>';
+        state.mistakes.forEach(m => {
+            const item = words.find(x => x.w === m);
+            c.innerHTML += `<div class="review-item"><span><b>${m}</b> - ${item.def}</span> <button class="tts-btn" style="width:30px;height:30px" onclick="speak('${m}')">🔊</button></div>`;
+        });
+    }
+
+    function clearMistakes() { state.mistakes = []; save(); renderMistakes(); }
+
+</script>
+</body>
+</html>
